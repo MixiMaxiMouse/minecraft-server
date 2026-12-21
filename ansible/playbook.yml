@@ -68,7 +68,7 @@
       ansible.builtin.debug:
         msg: |
           ══════════════════════════════════════════════
-          ✅ Minecraft server is UP and RUNNING! Fuck you
+          ✅ Minecraft server is UP and RUNNING!
 
           🎮 Connect with: {{ inventory_hostname }}:{{ minecraft_port }}
 
