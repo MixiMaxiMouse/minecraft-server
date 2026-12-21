@@ -1,0 +1,18 @@
+# ──────────────────────────────────────────────────────────────
+# Handlers — triggered by "notify" in tasks
+#
+# 🔑 KEY CONCEPT: Handlers run ONCE at the end of a play,
+#    only if notified. Perfect for "restart service after
+#    config change" — even if multiple tasks notify the same
+#    handler, it only runs once.
+# ──────────────────────────────────────────────────────────────
+
+- name: Restart minecraft
+  ansible.builtin.systemd:
+    name: "{{ minecraft_service_name }}"
+    state: restarted
+    daemon_reload: true
+
+- name: Reload systemd
+  ansible.builtin.systemd:
+    daemon_reload: true

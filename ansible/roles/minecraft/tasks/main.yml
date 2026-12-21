@@ -1,0 +1,214 @@
+# ──────────────────────────────────────────────────────────────
+# Main Tasks — the heart of the Ansible role
+#
+# 🔑 KEY CONCEPT: Tasks run TOP-TO-BOTTOM, in order. Each task
+#    uses a MODULE (apt, user, file, template, etc.) to make
+#    a DECLARATIVE change: "ensure this state exists."
+#
+#    Ansible is IDEMPOTENT — running it twice produces the same
+#    result. It skips tasks whose desired state already exists.
+# ──────────────────────────────────────────────────────────────
+
+# ═══════════════════════════════════════════════════════════════
+# PHASE 1: System Prerequisites
+# ═══════════════════════════════════════════════════════════════
+
+- name: Update apt cache
+  # MODULE: apt — manages Debian/Ubuntu packages
+  # update_cache: yes refreshes the package index (like `apt update`)
+  # cache_valid_time: don't re-update if it was updated within 1 hour
+  ansible.builtin.apt:
+    update_cache: yes
+    cache_valid_time: 3600
+
+- name: Install Java (required to run Minecraft server)
+  # The Minecraft server is a Java application — it needs a JRE.
+  # "state: present" means "install if not already installed."
+  ansible.builtin.apt:
+    name: "{{ java_package }}"
+    state: present
+
+- name: Install utility packages
+  # We install a few useful tools:
+  # - screen: to run the server in a detached terminal
+  # - wget/curl: to download files
+  # - jq: to parse JSON (useful for server status checks)
+  ansible.builtin.apt:
+    name:
+      - screen
+      - wget
+      - curl
+      - jq
+      - unzip
+    state: present
+
+# ═══════════════════════════════════════════════════════════════
+# PHASE 2: Create Minecraft User & Directories
+# ═══════════════════════════════════════════════════════════════
+
+- name: Create minecraft group
+  # MODULE: group — manages system groups
+  # "system: true" creates a system group (low UID, no login)
+  ansible.builtin.group:
+    name: "{{ minecraft_group }}"
+    system: true
+    state: present
+
+- name: Create minecraft user
+  # MODULE: user — manages system users
+  # We create a dedicated user so the server doesn't run as root.
+  # 🔒 SECURITY: Never run game servers as root!
+  ansible.builtin.user:
+    name: "{{ minecraft_user }}"
+    group: "{{ minecraft_group }}"
+    home: "{{ minecraft_home }}"
+    shell: /bin/bash
+    system: true
+    create_home: true
+    state: present
+
+- name: Create server directory
+  # MODULE: file — manages files and directories
+  # "state: directory" ensures the path exists as a directory
+  ansible.builtin.file:
+    path: "{{ minecraft_server_dir }}"
+    state: directory
+    owner: "{{ minecraft_user }}"
+    group: "{{ minecraft_group }}"
+    mode: "0755"
+
+- name: Create backup directory
+  ansible.builtin.file:
+    path: "{{ minecraft_backup_dir }}"
+    state: directory
+    owner: "{{ minecraft_user }}"
+    group: "{{ minecraft_group }}"
+    mode: "0755"
+  when: minecraft_backup_enabled
+  # ☝️ "when" is a CONDITIONAL — this task only runs if backups
+  #    are enabled. Powerful for optional features!
+
+# ═══════════════════════════════════════════════════════════════
+# PHASE 3: Download & Configure Minecraft
+# ═══════════════════════════════════════════════════════════════
+
+- name: Download Minecraft server JAR
+  # MODULE: get_url — downloads a file from HTTP/HTTPS
+  # It's smart: if the file already exists and hasn't changed,
+  # it won't re-download (idempotent!)
+  ansible.builtin.get_url:
+    url: "{{ minecraft_jar_url }}"
+    dest: "{{ minecraft_server_dir }}/server.jar"
+    owner: "{{ minecraft_user }}"
+    group: "{{ minecraft_group }}"
+    mode: "0644"
+  notify: Restart minecraft
+
+- name: Accept Minecraft EULA
+  # MODULE: copy — writes content to a file
+  # Minecraft won't start unless you accept the EULA.
+  # "content" lets us write inline instead of copying a file.
+  ansible.builtin.copy:
+    content: "eula=true\n"
+    dest: "{{ minecraft_server_dir }}/eula.txt"
+    owner: "{{ minecraft_user }}"
+    group: "{{ minecraft_group }}"
+    mode: "0644"
+
+- name: Deploy server.properties from template
+  # MODULE: template — renders a Jinja2 template and copies it
+  #
+  # 🔑 KEY CONCEPT: Templates let you generate config files
+  #    with variable substitution. The .j2 file in templates/
+  #    contains {{ variable }} placeholders that Ansible fills in.
+  #
+  # "notify" triggers the handler named "Restart minecraft" —
+  # but only if this task actually CHANGED the file.
+  ansible.builtin.template:
+    src: server.properties.j2
+    dest: "{{ minecraft_server_dir }}/server.properties"
+    owner: "{{ minecraft_user }}"
+    group: "{{ minecraft_group }}"
+    mode: "0644"
+  notify: Restart minecraft
+
+# ═══════════════════════════════════════════════════════════════
+# PHASE 4: systemd Service (auto-start & management)
+# ═══════════════════════════════════════════════════════════════
+
+- name: Deploy systemd service file
+  # This creates a proper Linux service so Minecraft:
+  # - Starts automatically on boot
+  # - Can be managed with systemctl (start/stop/restart/status)
+  # - Restarts automatically if it crashes
+  ansible.builtin.template:
+    src: minecraft.service.j2
+    dest: "/etc/systemd/system/{{ minecraft_service_name }}.service"
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reload systemd
+    - Restart minecraft
+
+- name: Enable and start Minecraft service
+  # MODULE: systemd — manages systemd services
+  # "enabled: true" = start on boot
+  # "state: started" = start it right now
+  ansible.builtin.systemd:
+    name: "{{ minecraft_service_name }}"
+    enabled: true
+    state: started
+    daemon_reload: true
+
+# ═══════════════════════════════════════════════════════════════
+# PHASE 5: Backups (optional)
+# ═══════════════════════════════════════════════════════════════
+
+- name: Deploy backup script
+  ansible.builtin.template:
+    src: backup.sh.j2
+    dest: "{{ minecraft_home }}/backup.sh"
+    owner: "{{ minecraft_user }}"
+    group: "{{ minecraft_group }}"
+    mode: "0755"
+  when: minecraft_backup_enabled
+
+- name: Schedule daily backup via cron
+  # MODULE: cron — manages cron jobs
+  # This creates a cron entry that runs the backup script daily at 4 AM.
+  ansible.builtin.cron:
+    name: "Minecraft world backup"
+    minute: "0"
+    hour: "4"
+    user: "{{ minecraft_user }}"
+    job: "{{ minecraft_home }}/backup.sh"
+    state: present
+  when: minecraft_backup_enabled
+
+# ═══════════════════════════════════════════════════════════════
+# PHASE 6: Firewall (defense in depth)
+# ═══════════════════════════════════════════════════════════════
+
+- name: Install UFW firewall
+  ansible.builtin.apt:
+    name: ufw
+    state: present
+
+- name: Allow SSH through UFW
+  community.general.ufw:
+    rule: allow
+    port: "22"
+    proto: tcp
+
+- name: Allow Minecraft through UFW
+  community.general.ufw:
+    rule: allow
+    port: "{{ minecraft_port | string }}"
+    proto: tcp
+
+- name: Enable UFW
+  community.general.ufw:
+    state: enabled
+    policy: deny
+    direction: incoming

@@ -1,0 +1,24 @@
+#!/bin/bash
+# ──────────────────────────────────────────────────────────────
+# Minecraft World Backup Script
+# Managed by Ansible — DO NOT EDIT MANUALLY
+# ──────────────────────────────────────────────────────────────
+
+set -euo pipefail
+
+BACKUP_DIR="{{ minecraft_backup_dir }}"
+SERVER_DIR="{{ minecraft_server_dir }}"
+DATE=$(date +%Y-%m-%d_%H-%M-%S)
+BACKUP_FILE="${BACKUP_DIR}/minecraft-backup-${DATE}.tar.gz"
+
+echo "[$(date)] Starting backup..."
+
+# Create compressed archive of the world
+tar -czf "${BACKUP_FILE}" -C "${SERVER_DIR}" {{ minecraft_level_name }}
+
+echo "[$(date)] Backup created: ${BACKUP_FILE}"
+
+# Delete backups older than N days
+find "${BACKUP_DIR}" -name "minecraft-backup-*.tar.gz" -mtime +{{ minecraft_backup_keep_days }} -delete
+
+echo "[$(date)] Cleaned up old backups (keeping {{ minecraft_backup_keep_days }} days)"

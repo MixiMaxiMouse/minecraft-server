@@ -1,0 +1,48 @@
+# ──────────────────────────────────────────────────────────────
+# Default Variables for the Minecraft Role
+#
+# 🔑 KEY CONCEPT: defaults/main.yml holds variables with the
+#    LOWEST priority. Users can override them at the playbook,
+#    group, or host level. This makes your role flexible.
+# ──────────────────────────────────────────────────────────────
+
+# --- Java ---
+java_package: "openjdk-25-jre-headless"
+
+# --- Minecraft Server ---
+minecraft_version: "26.3"
+minecraft_jar_url: "https://piston-data.mojang.com/v1/objects/33680f5f2ac32864d6d7cf5e56a705fdb3e05f4c/server.jar"
+# ☝️ Get the latest URL from https://www.minecraft.net/en-us/download/server
+
+minecraft_user: "minecraft"
+minecraft_group: "minecraft"
+minecraft_home: "/opt/minecraft"
+minecraft_server_dir: "{{ minecraft_home }}/server"
+
+# --- Server Properties ---
+minecraft_port: 25565
+minecraft_max_players: 20
+minecraft_motd: "Welcome to our Minecraft server!"
+minecraft_difficulty: "normal"       # peaceful, easy, normal, hard
+minecraft_gamemode: "survival"       # survival, creative, adventure, spectator
+minecraft_level_name: "world"
+minecraft_view_distance: 10
+minecraft_enable_command_block: false
+minecraft_spawn_protection: 16
+minecraft_max_world_size: 29999984
+minecraft_pvp: true
+minecraft_online_mode: true          # Set to false for cracked clients
+minecraft_white_list: false
+
+# --- JVM Settings ---
+# Allocate ~75% of your instance RAM to Minecraft
+minecraft_min_memory: "1G"
+minecraft_max_memory: "3G"           # t3.medium has 4GB total
+
+# --- Backups ---
+minecraft_backup_enabled: true
+minecraft_backup_dir: "{{ minecraft_home }}/backups"
+minecraft_backup_keep_days: 7
+
+# --- systemd ---
+minecraft_service_name: "minecraft"

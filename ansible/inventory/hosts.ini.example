@@ -1,0 +1,19 @@
+# ──────────────────────────────────────────────────────────────
+# Ansible Inventory — tells Ansible WHERE to connect
+#
+# Copy this file to hosts.ini and fill in your values:
+#   cp inventory/hosts.ini.example inventory/hosts.ini
+#
+# [minecraft] is a GROUP name — you reference it in playbooks.
+# ──────────────────────────────────────────────────────────────
+
+[minecraft]
+# Replace with your EC2 public IP from `terraform output public_ip`
+# Example: 203.0.113.10
+MINECRAFT_SERVER_IP
+
+[minecraft:vars]
+# These variables apply to every host in the [minecraft] group
+ansible_user=ubuntu
+ansible_ssh_private_key_file=~/.ssh/my-minecraft-key.pem
+ansible_python_interpreter=/usr/bin/python3

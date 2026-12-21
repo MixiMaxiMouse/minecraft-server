@@ -1,0 +1,39 @@
+# Terraform
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+!*.tfvars.example
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraformrc
+terraform.rc
+
+# Ansible
+ansible/inventory/hosts.ini
+*.retry
+
+# Credentials & SSH keys
+*.pem
+*.ppk
+*.key
+.aws/
+.env
+.env.*
+credentials
+secrets.*
+
+# Local AWS CLI installer artifacts
+aws/
+awscliv2.zip
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.swp
+*~

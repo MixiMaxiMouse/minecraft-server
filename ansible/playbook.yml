@@ -1,0 +1,79 @@
+# ──────────────────────────────────────────────────────────────
+# Playbook: Deploy Minecraft Server
+#
+# 🔑 KEY CONCEPT: A playbook is Ansible's "recipe." It maps
+#    ROLES to HOSTS. This playbook says:
+#    "On every host in the 'minecraft' group, apply the
+#     'minecraft' role."
+#
+# USAGE:
+#   ansible-playbook playbook.yml
+#   ansible-playbook playbook.yml --check     # dry run
+#   ansible-playbook playbook.yml --diff      # show changes
+#   ansible-playbook playbook.yml -v          # verbose
+#   ansible-playbook playbook.yml -vvv        # very verbose
+# ──────────────────────────────────────────────────────────────
+---
+- name: Deploy Minecraft Java Edition Server
+  hosts: minecraft           # ← target the [minecraft] group from inventory
+  become: true               # ← use sudo for privileged operations
+
+  # ─────────────────────────────────────────────────
+  # Override any role defaults here at the play level
+  # ─────────────────────────────────────────────────
+  vars:
+    minecraft_motd: "Welcome to our Minecraft server! 🎮"
+    minecraft_max_memory: "3G"
+    minecraft_difficulty: "normal"
+
+  # ─────────────────────────────────────────────────
+  # Pre-tasks run BEFORE roles — good for validation
+  # ─────────────────────────────────────────────────
+  pre_tasks:
+    - name: Verify we're running on Ubuntu
+      ansible.builtin.assert:
+        that:
+          - ansible_distribution == "Ubuntu"
+        fail_msg: "This playbook only supports Ubuntu"
+        success_msg: "Running on {{ ansible_distribution }} {{ ansible_distribution_version }}"
+
+    - name: Display target host info
+      # MODULE: debug — prints messages during playbook execution
+      # Great for debugging and verifying variables!
+      ansible.builtin.debug:
+        msg: |
+          Target: {{ inventory_hostname }}
+          OS: {{ ansible_distribution }} {{ ansible_distribution_version }}
+          RAM: {{ ansible_memtotal_mb }} MB
+          CPUs: {{ ansible_processor_vcpus }}
+
+  # ─────────────────────────────────────────────────
+  # Roles do the heavy lifting
+  # ─────────────────────────────────────────────────
+  roles:
+    - minecraft
+
+  # ─────────────────────────────────────────────────
+  # Post-tasks run AFTER roles — good for verification
+  # ─────────────────────────────────────────────────
+  post_tasks:
+    - name: Wait for Minecraft server to start accepting connections
+      ansible.builtin.wait_for:
+        port: "{{ minecraft_port }}"
+        delay: 10
+        timeout: 120
+        msg: "Minecraft server did not start within 120 seconds"
+
+    - name: Print success message
+      ansible.builtin.debug:
+        msg: |
+          ══════════════════════════════════════════════
+          ✅ Minecraft server is UP and RUNNING! Fuck you
+
+          🎮 Connect with: {{ inventory_hostname }}:{{ minecraft_port }}
+
+          📋 Useful commands (SSH into the server first):
+            sudo systemctl status minecraft
+            sudo systemctl restart minecraft
+            sudo journalctl -u minecraft -f
+          ══════════════════════════════════════════════

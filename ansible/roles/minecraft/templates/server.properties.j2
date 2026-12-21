@@ -1,0 +1,49 @@
+# ──────────────────────────────────────────────────────────────
+# Jinja2 Template: server.properties
+#
+# 🔑 KEY CONCEPT: This is a Jinja2 template (.j2). Ansible
+#    replaces {% raw %}{{ variable }}{% endraw %} with the actual values from your
+#    defaults, group_vars, or playbook vars.
+#
+#    This is MUCH better than manually editing config files!
+#    Change a variable → re-run Ansible → config is updated.
+# ──────────────────────────────────────────────────────────────
+# Minecraft Server Properties
+# Managed by Ansible — DO NOT EDIT MANUALLY
+# Generated on {{ ansible_facts["date_time"]["iso8601"] }}
+
+# Network
+server-port={{ minecraft_port }}
+server-ip=
+enable-query=false
+enable-rcon=false
+
+# Gameplay
+gamemode={{ minecraft_gamemode }}
+difficulty={{ minecraft_difficulty }}
+pvp={{ minecraft_pvp | lower }}
+max-players={{ minecraft_max_players }}
+view-distance={{ minecraft_view_distance }}
+spawn-protection={{ minecraft_spawn_protection }}
+max-world-size={{ minecraft_max_world_size }}
+enable-command-block={{ minecraft_enable_command_block | lower }}
+allow-flight=false
+allow-nether=true
+generate-structures=true
+
+# World
+level-name={{ minecraft_level_name }}
+level-seed=
+level-type=minecraft\:normal
+
+# Security
+online-mode={{ minecraft_online_mode | lower }}
+white-list={{ minecraft_white_list | lower }}
+enforce-whitelist={{ minecraft_white_list | lower }}
+
+# Display
+motd={{ minecraft_motd }}
+
+# Performance
+network-compression-threshold=256
+simulation-distance=10
